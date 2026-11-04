@@ -20,6 +20,15 @@ interface TrimmedMessageProps {
   snippet?: string;
 }
 
+export function proxyEmailImages(html: string): string {
+  if (!html) return '';
+  return html.replace(/<img\b([^>]*?)\bsrc=["'](https?:\/\/[^"']+)["']([^>]*?)>/gi, (match, prefix, url, suffix) => {
+    if (url.includes('/api/image-proxy?url=')) return match;
+    const proxiedUrl = `/api/image-proxy?url=${encodeURIComponent(url)}`;
+    return `<img${prefix}src="${proxiedUrl}" data-original-src="${url}"${suffix}>`;
+  });
+}
+
 export const TrimmedMessageContent: React.FC<TrimmedMessageProps> = ({ bodyHtml, bodyText, snippet }) => {
   const [showQuoted, setShowQuoted] = useState(false);
 
@@ -35,7 +44,7 @@ export const TrimmedMessageContent: React.FC<TrimmedMessageProps> = ({ bodyHtml,
             <div 
               style={{ color: 'var(--theme-text-primary, inherit)' }}
               className="text-[14px] leading-relaxed max-w-none [&_a]:text-[var(--theme-accent,#10B981)] [&_a]:underline [&_p]:my-1.5 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 font-sans" 
-              dangerouslySetInnerHTML={{ __html: sanitizeEmailHtml(primaryHtml) }} 
+              dangerouslySetInnerHTML={{ __html: sanitizeEmailHtml(proxyEmailImages(primaryHtml)) }} 
             />
           )}
           {quotedHtml && (
@@ -60,7 +69,7 @@ export const TrimmedMessageContent: React.FC<TrimmedMessageProps> = ({ bodyHtml,
                     color: 'var(--theme-text-secondary, #94A3B8)',
                   }}
                   className="mt-3 pl-3.5 border-l-2 text-xs opacity-75 leading-relaxed max-w-none [&_a]:text-[var(--theme-accent,#10B981)] [&_p]:my-1 animate-in fade-in slide-in-from-top-2 font-sans" 
-                  dangerouslySetInnerHTML={{ __html: sanitizeEmailHtml(quotedHtml) }} 
+                  dangerouslySetInnerHTML={{ __html: sanitizeEmailHtml(proxyEmailImages(quotedHtml)) }} 
                 />
               )}
             </div>
@@ -72,7 +81,7 @@ export const TrimmedMessageContent: React.FC<TrimmedMessageProps> = ({ bodyHtml,
       <div 
         style={{ color: 'var(--theme-text-primary, inherit)' }}
         className="text-[14px] leading-relaxed font-sans max-w-none [&_a]:text-[var(--theme-accent,#10B981)] [&_a]:underline [&_p]:my-1.5 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 font-sans" 
-        dangerouslySetInnerHTML={{ __html: sanitizeEmailHtml(bodyHtml) }} 
+        dangerouslySetInnerHTML={{ __html: sanitizeEmailHtml(proxyEmailImages(bodyHtml)) }} 
       />
     );
   }
