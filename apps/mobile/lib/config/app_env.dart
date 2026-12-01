@@ -18,4 +18,14 @@ class AppEnv {
     'WS_URL',
     defaultValue: 'wss://web-eight-tau-ctmci0f810.vercel.app/ws',
   );
+
+  static const String sentryDsn = String.fromEnvironment(
+    'SENTRY_DSN',
+    defaultValue: '',
+  );
+
+  static const String releaseEnvironment = String.fromEnvironment(
+    'ENVIRONMENT',
+    defaultValue: 'production',
+  );
 }

@@ -4,38 +4,64 @@ import '../models/thread_model.dart';
 import '../models/message_model.dart';
 import '../providers/auth_provider.dart';
 import '../providers/mailbox_provider.dart';
+import '../widgets/rich_email_html_renderer.dart';
+import '../widgets/attachment_view_tile.dart';
 import 'compose_screen.dart';
 
 class MessageDetailScreen extends StatefulWidget {
   final ThreadModel thread;
+  final bool embedded;
 
-  const MessageDetailScreen({super.key, required this.thread});
+  const MessageDetailScreen({
+    super.key,
+    required this.thread,
+    this.embedded = false,
+  });
 
   @override
   State<MessageDetailScreen> createState() => _MessageDetailScreenState();
 }
 
 class _MessageDetailScreenState extends State<MessageDetailScreen> {
-  late Future<List<MessageModel>> _messagesFuture;
+  List<MessageModel> _messages = [];
+  bool _isLoadingMessages = true;
   final TextEditingController _quickReplyController = TextEditingController();
+  final ScrollController _scrollController = ScrollController();
   bool _isSendingReply = false;
   bool _isImagesBlocked = true; // Proton Mail-style privacy image protection
 
   @override
   void initState() {
     super.initState();
+    _fetchMessages();
+  }
+
+  Future<void> _fetchMessages({bool scrollToBottom = false}) async {
     final auth = Provider.of<AuthProvider>(context, listen: false);
     final mailbox = Provider.of<MailboxProvider>(context, listen: false);
-    final mailboxId = auth.currentUser?.id ?? 'primary';
-    _messagesFuture = mailbox.loadThreadMessages(
+    final mailboxId = auth.currentUser?.mailboxId ?? auth.currentUser?.id ?? 'primary';
+    final loaded = await mailbox.loadThreadMessages(
       mailboxId: mailboxId,
       threadId: widget.thread.id,
     );
+    if (!mounted) return;
+    setState(() {
+      _messages = loaded;
+      _isLoadingMessages = false;
+    });
+    if (scrollToBottom) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_scrollController.hasClients) {
+          _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
+        }
+      });
+    }
   }
 
   @override
   void dispose() {
     _quickReplyController.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -44,13 +70,26 @@ class _MessageDetailScreenState extends State<MessageDetailScreen> {
     if (text.isEmpty) return;
 
     setState(() => _isSendingReply = true);
+    final auth = Provider.of<AuthProvider>(context, listen: false);
     final mailbox = Provider.of<MailboxProvider>(context, listen: false);
+    final subject = widget.thread.subject.startsWith('Re:') ? widget.thread.subject : 'Re: ${widget.thread.subject}';
 
     final success = await mailbox.sendEmail(
       to: [widget.thread.sender],
-      subject: widget.thread.subject.startsWith('Re:') ? widget.thread.subject : 'Re: ${widget.thread.subject}',
+      subject: subject,
       bodyText: text,
     );
+
+    if (success) {
+      await mailbox.addLocalReplyToThread(
+        threadId: widget.thread.id,
+        fromAddress: auth.currentUser?.email ?? 'me',
+        to: [widget.thread.sender],
+        subject: subject,
+        bodyText: text,
+      );
+      await _fetchMessages(scrollToBottom: true);
+    }
 
     if (mounted) {
       setState(() => _isSendingReply = false);
@@ -66,12 +105,15 @@ class _MessageDetailScreenState extends State<MessageDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final mailboxProvider = Provider.of<MailboxProvider>(context);
+    final matching = mailboxProvider.allThreads.where((t) => t.id == widget.thread.id);
+    final currentThread = matching.isNotEmpty ? matching.first : widget.thread;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
+        automaticallyImplyLeading: !widget.embedded,
         title: Text(
-          widget.thread.subject,
+          currentThread.subject,
           style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
@@ -85,24 +127,27 @@ class _MessageDetailScreenState extends State<MessageDetailScreen> {
         ),
         actions: [
           IconButton(
+            tooltip: currentThread.isStarred ? 'Unstar' : 'Star',
             icon: Icon(
-              widget.thread.isStarred ? Icons.star : Icons.star_border,
-              color: widget.thread.isStarred ? Colors.amber : const Color(0xFF64748B),
+              currentThread.isStarred ? Icons.star : Icons.star_border,
+              color: currentThread.isStarred ? Colors.amber : const Color(0xFF64748B),
             ),
-            onPressed: () => mailboxProvider.toggleStar(widget.thread.id),
+            onPressed: () => mailboxProvider.toggleStar(currentThread.id),
           ),
           IconButton(
+            tooltip: 'Archive',
             icon: const Icon(Icons.archive_outlined, color: Color(0xFF64748B)),
             onPressed: () {
               mailboxProvider.archiveThread(widget.thread.id);
-              Navigator.pop(context);
+              if (!widget.embedded) Navigator.pop(context);
             },
           ),
           IconButton(
+            tooltip: 'Delete',
             icon: const Icon(Icons.delete_outline, color: Color(0xFF64748B)),
             onPressed: () {
               mailboxProvider.deleteThread(widget.thread.id);
-              Navigator.pop(context);
+              if (!widget.embedded) Navigator.pop(context);
             },
           ),
         ],
@@ -133,28 +178,19 @@ class _MessageDetailScreenState extends State<MessageDetailScreen> {
             ),
 
           Expanded(
-            child: FutureBuilder<List<MessageModel>>(
-              future: _messagesFuture,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator(color: Color(0xFF14B8A6)));
-                }
-
-                final messages = snapshot.data ?? [];
-                if (messages.isEmpty) {
-                  return _buildSingleMessage(context, widget.thread);
-                }
-
-                return ListView.separated(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: messages.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 16),
-                  itemBuilder: (context, index) {
-                    return _buildMessageCard(context, messages[index]);
-                  },
-                );
-              },
-            ),
+            child: _isLoadingMessages
+                ? const Center(child: CircularProgressIndicator(color: Color(0xFF14B8A6)))
+                : _messages.isEmpty
+                    ? _buildSingleMessage(context, currentThread)
+                    : ListView.separated(
+                        controller: _scrollController,
+                        padding: const EdgeInsets.all(16),
+                        itemCount: _messages.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 16),
+                        itemBuilder: (context, index) {
+                          return _buildMessageCard(context, _messages[index]);
+                        },
+                      ),
           ),
 
           // Gmail-style Action Bar with Reply & Forward
@@ -252,6 +288,7 @@ class _MessageDetailScreenState extends State<MessageDetailScreen> {
                       _isSendingReply
                           ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF14B8A6)))
                           : IconButton(
+                              tooltip: 'Send quick reply',
                               icon: const Icon(Icons.send_rounded, color: Color(0xFF14B8A6)),
                               onPressed: _handleQuickReply,
                             ),
@@ -307,9 +344,10 @@ class _MessageDetailScreenState extends State<MessageDetailScreen> {
               ],
             ),
             const Divider(color: Color(0xFFF1F5F9), height: 24),
-            Text(
-              thread.snippet,
-              style: const TextStyle(color: Color(0xFF0F172A), fontSize: 14, height: 1.5),
+            RichEmailHtmlRenderer(
+              html: '<p>${thread.snippet}</p>',
+              isImagesBlocked: _isImagesBlocked,
+              onLoadImages: () => setState(() => _isImagesBlocked = false),
             ),
           ],
         ),
@@ -360,20 +398,31 @@ class _MessageDetailScreenState extends State<MessageDetailScreen> {
             ],
           ),
           const Divider(color: Color(0xFFF1F5F9), height: 24),
-          Text(
-            msg.bodyText.isNotEmpty ? msg.bodyText : msg.snippet,
-            style: const TextStyle(color: Color(0xFF0F172A), fontSize: 14, height: 1.5),
+          RichEmailHtmlRenderer(
+            html: msg.bodyHtml.isNotEmpty
+                ? msg.bodyHtml
+                : '<p>${msg.bodyText.isNotEmpty ? msg.bodyText : msg.snippet}</p>',
+            isImagesBlocked: _isImagesBlocked,
+            onLoadImages: () => setState(() => _isImagesBlocked = false),
           ),
           if (msg.attachments.isNotEmpty) ...[
             const SizedBox(height: 16),
+            const Text(
+              'Attachments',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF64748B),
+                letterSpacing: 0.5,
+              ),
+            ),
+            const SizedBox(height: 8),
             Wrap(
               spacing: 8,
+              runSpacing: 8,
               children: msg.attachments.map((att) {
-                return Chip(
-                  backgroundColor: const Color(0xFFF8FAFC),
-                  side: const BorderSide(color: Color(0xFFE2E8F0)),
-                  avatar: const Icon(Icons.attach_file, size: 16, color: Color(0xFF14B8A6)),
-                  label: Text(att, style: const TextStyle(color: Color(0xFF0F172A), fontSize: 12)),
+                return AttachmentViewTile(
+                  attachmentName: att,
                 );
               }).toList(),
             ),

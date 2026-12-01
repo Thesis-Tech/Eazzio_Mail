@@ -7,6 +7,7 @@ class AuthUser {
   final String role;
   final String mailboxId;
   final String token;
+  final String? avatarPath;
 
   const AuthUser({
     required this.id,
@@ -15,7 +16,34 @@ class AuthUser {
     required this.role,
     required this.mailboxId,
     required this.token,
+    this.avatarPath,
   });
+
+  bool get isDemoUser =>
+      id == 'usr-demo' ||
+      token.startsWith('jwt-mobile-demo') ||
+      token == 'dev-token-personal';
+
+  AuthUser copyWith({
+    String? id,
+    String? email,
+    String? displayName,
+    String? role,
+    String? mailboxId,
+    String? token,
+    String? avatarPath,
+    bool clearAvatar = false,
+  }) {
+    return AuthUser(
+      id: id ?? this.id,
+      email: email ?? this.email,
+      displayName: displayName ?? this.displayName,
+      role: role ?? this.role,
+      mailboxId: mailboxId ?? this.mailboxId,
+      token: token ?? this.token,
+      avatarPath: clearAvatar ? null : (avatarPath ?? this.avatarPath),
+    );
+  }
 
   Map<String, dynamic> toMap() {
     return {
@@ -25,6 +53,7 @@ class AuthUser {
       'role': role,
       'mailboxId': mailboxId,
       'token': token,
+      'avatarPath': avatarPath,
     };
   }
 
@@ -36,6 +65,7 @@ class AuthUser {
       role: map['role'] ?? 'User',
       mailboxId: map['mailboxId'] ?? '',
       token: map['token'] ?? '',
+      avatarPath: map['avatarPath'] as String?,
     );
   }
 

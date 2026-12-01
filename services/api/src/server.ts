@@ -9,7 +9,7 @@ const server = http.createServer(app);
 // Attach Realtime WebSocket Gateway directly to HTTP Server on /ws
 export const wsGateway = new WebSocketGateway({
   server,
-  verifyAuth: async (token) => {
+  verifyAuth: async (token: string) => {
     return { userId: token ? `user_${token}` : 'user_guest' };
   },
 });

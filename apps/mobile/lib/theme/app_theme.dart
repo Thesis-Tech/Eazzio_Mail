@@ -37,11 +37,9 @@ class AppTheme {
         primary: primary,
         secondary: accent,
         surface: darkSurface,
-        background: darkBackground,
         error: error,
         onPrimary: Colors.white,
         onSurface: darkTextPrimary,
-        onBackground: darkTextPrimary,
       ),
       appBarTheme: const AppBarTheme(
         backgroundColor: darkSurface,
@@ -103,11 +101,9 @@ class AppTheme {
         primary: primary,
         secondary: accent,
         surface: lightSurface,
-        background: lightBackground,
         error: error,
         onPrimary: Colors.white,
         onSurface: lightTextPrimary,
-        onBackground: lightTextPrimary,
       ),
       appBarTheme: const AppBarTheme(
         backgroundColor: lightSurface,

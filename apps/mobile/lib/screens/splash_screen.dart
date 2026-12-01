@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
+import '../providers/mailbox_provider.dart';
 import '../theme/app_theme.dart';
 import 'login_screen.dart';
-import 'inbox_screen.dart';
+import 'main_navigation_shell.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -30,8 +31,14 @@ class _SplashScreenState extends State<SplashScreen> {
     if (!mounted) return;
 
     if (authProvider.isAuthenticated) {
+      final user = authProvider.currentUser;
+      Provider.of<MailboxProvider>(context, listen: false).updateAuth(
+        token: user?.token,
+        userEmail: user?.email,
+        mailboxId: user?.mailboxId,
+      );
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const InboxScreen()),
+        MaterialPageRoute(builder: (_) => const MainNavigationShell()),
       );
     } else {
       Navigator.of(context).pushReplacement(
@@ -56,7 +63,7 @@ class _SplashScreenState extends State<SplashScreen> {
                 borderRadius: BorderRadius.circular(20),
                 boxShadow: [
                   BoxShadow(
-                    color: AppTheme.primary.withOpacity(0.3),
+                    color: AppTheme.primary.withValues(alpha: 0.3),
                     blurRadius: 24,
                     offset: const Offset(0, 8),
                   ),
@@ -83,7 +90,7 @@ class _SplashScreenState extends State<SplashScreen> {
               ),
             ),
             const SizedBox(height: 8),
-            Text(
+            const Text(
               'Privacy-First Email Infrastructure',
               style: TextStyle(
                 color: AppTheme.darkTextSecondary,

@@ -3,6 +3,9 @@ import { InboundProviderFactory } from '../provider/provider-factory.js';
 import { InboundPipeline, InboundProcessInput, InboundProcessResult } from './inbound-pipeline.js';
 import { InboundEnvelope } from '../domain/envelope.js';
 import { MimeParser } from '../domain/mime-parser.js';
+import { MailAcceptedEvent } from '@eazzio/contracts';
+
+export type MailAcceptedCallback = (event: MailAcceptedEvent, bodyText?: string) => Promise<void>;
 
 export interface MailSyncResult {
   success: boolean;
@@ -19,12 +22,15 @@ export interface MailSyncResult {
 export class MailSyncService {
   private readonly provider: InboundMailProvider;
   private isSyncing = false;
+  private readonly onMailAccepted?: MailAcceptedCallback;
 
   constructor(
     private readonly pipeline: InboundPipeline,
     provider?: InboundMailProvider,
+    onMailAccepted?: MailAcceptedCallback,
   ) {
     this.provider = provider || InboundProviderFactory.createProvider();
+    this.onMailAccepted = onMailAccepted;
   }
 
   public getProvider(): InboundMailProvider {
@@ -114,6 +120,15 @@ export class MailSyncService {
                 `✅ [MailSync] Imported message [UID: ${email.uid}, MessageId: ${result.messageId}, Subject: "${parsed.subject || 'No Subject'}"]`,
               );
               await this.provider.markSynchronized(email.uid, folder);
+
+              // Dispatch to notification & indexer subscribers
+              if (this.onMailAccepted) {
+                try {
+                  await this.onMailAccepted(result.event, parsed.bodyText);
+                } catch (emitErr: any) {
+                  console.warn(`[MailSync] Subscriber callback notice: ${emitErr.message}`);
+                }
+              }
             }
           } else if (result.status === 'REJECTED') {
             failedCount++;

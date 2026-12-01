@@ -9,3 +9,4 @@ export * from './provider/postfix-outbound-provider.js';
 export * from './provider/mailersend-outbound-provider.js';
 export * from './provider/godaddy-smtp-outbound-provider.js';
 export * from './provider/outbound-provider-factory.js';
+export * from './application/outbound-bullmq-queue.js';

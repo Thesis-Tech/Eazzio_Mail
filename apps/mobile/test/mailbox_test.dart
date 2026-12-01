@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:eazzio_mail_mobile/models/auth_user.dart';
 import 'package:eazzio_mail_mobile/models/thread_model.dart';
-import 'package:eazzio_mail_mobile/models/message_model.dart';
 import 'package:eazzio_mail_mobile/providers/auth_provider.dart';
 import 'package:eazzio_mail_mobile/providers/mailbox_provider.dart';
 import 'package:eazzio_mail_mobile/screens/inbox_screen.dart';
@@ -15,7 +14,7 @@ void main() {
     late AuthProvider authProvider;
     late MailboxProvider mailboxProvider;
 
-    final testUser = const AuthUser(
+    const testUser = AuthUser(
       id: 'usr_123',
       email: 'rahul@eazzio.com',
       displayName: 'Rahul Kumar',
@@ -103,7 +102,9 @@ void main() {
       expect(mailboxProvider.threads[0].isStarred, isFalse);
 
       // Tap star on first thread
-      final starIcons = find.byIcon(Icons.star_border);
+      final starIcons = find.byWidgetPredicate(
+        (w) => w is Icon && (w.icon == Icons.star_outline_rounded || w.icon == Icons.star_border),
+      );
       expect(starIcons, findsWidgets);
       await tester.tap(starIcons.first);
       await tester.pumpAndSettle();
@@ -118,7 +119,7 @@ void main() {
 
       expect(find.text('Welcome to Eazzio Mail'), findsWidgets);
       expect(find.text('support@eazzio.com'), findsOneWidget);
-      expect(find.text('Your secure, privacy-first mailbox is ready.'), findsOneWidget);
+      expect(find.textContaining('Your secure, privacy-first mailbox is ready.', findRichText: true), findsOneWidget);
       expect(find.byKey(const Key('reply_button')), findsOneWidget);
       expect(find.byKey(const Key('forward_button')), findsOneWidget);
     });

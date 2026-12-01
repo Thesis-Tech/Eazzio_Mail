@@ -1,0 +1,6 @@
+# Android Release Keystore signing configuration
+# Copy this file to key.properties and configure with your production credentials:
+storePassword=YOUR_KEYSTORE_PASSWORD_HERE
+keyPassword=YOUR_KEY_PASSWORD_HERE
+keyAlias=eazzio_release
+storeFile=/path/to/upload-keystore.jks

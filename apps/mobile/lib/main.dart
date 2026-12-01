@@ -22,8 +22,8 @@ class EazzioMailApp extends StatelessWidget {
       title: 'Eazzio Mail',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
-      darkTheme: AppTheme.darkTheme,
-      themeMode: ThemeMode.dark,
+      darkTheme: AppTheme.lightTheme,
+      themeMode: ThemeMode.light,
       home: const SplashScreen(),
     );
 

@@ -977,6 +977,30 @@ messagesRouter.post(
     const userId = req.user!.userId;
     const { to, cc, bcc, subject, bodyText, bodyHtml, mailboxId: requestedMailboxId, undoGraceSeconds } = req.body;
 
+    // Early CRLF injection validation
+    const requestedSubject = (req.body.subject as string | undefined) || '';
+    if (/[\r\n]/.test(requestedSubject)) {
+      throw new AppError(
+        'VALIDATION_ERROR',
+        'Subject line cannot contain raw carriage return or newline characters (CRLF injection prevention)',
+        400,
+        [{ field: 'subject', issue: 'CRLF injection rejected' }]
+      );
+    }
+
+    if (Array.isArray(req.body.to)) {
+      for (const recipient of req.body.to) {
+        if (typeof recipient === 'string' && /[\r\n]/.test(recipient)) {
+          throw new AppError(
+            'VALIDATION_ERROR',
+            'Recipient address contains invalid CRLF characters',
+            400,
+            [{ field: 'to', issue: 'CRLF injection rejected' }]
+          );
+        }
+      }
+    }
+
     // 1. Validate & Canonicalize recipients
     if (!to || !Array.isArray(to) || to.length === 0) {
       throw new AppError('VALIDATION_ERROR', 'Recipient (to) array must contain at least one email address', 400, [
@@ -1283,7 +1307,7 @@ messagesRouter.post(
       setTimeout(() => {
         getQueueRunner()
           .processNextBatch(10)
-          .catch((runnerErr) => {
+          .catch((runnerErr: unknown) => {
             console.error('Background outbound queue runner error:', runnerErr);
           });
       }, triggerDelayMs);

@@ -61,10 +61,44 @@ export const CommonSchemas = {
 // Mail Mutation Schemas
 export const MailSchemas = {
   sendMessage: z.object({
-    to: z.array(z.string().min(1)).min(1, 'At least one recipient is required'),
-    cc: z.array(z.string()).optional().default([]),
-    bcc: z.array(z.string()).optional().default([]),
-    subject: z.string().max(998, 'Subject line too long').optional().default(''),
+    to: z
+      .array(
+        z
+          .string()
+          .min(1)
+          .refine((val) => !/[\r\n]/.test(val), {
+            message: 'Email address contains invalid line-break characters (CRLF)',
+          })
+      )
+      .min(1, 'At least one recipient is required'),
+    cc: z
+      .array(
+        z
+          .string()
+          .refine((val) => !/[\r\n]/.test(val), {
+            message: 'CC email address contains invalid line-break characters (CRLF)',
+          })
+      )
+      .optional()
+      .default([]),
+    bcc: z
+      .array(
+        z
+          .string()
+          .refine((val) => !/[\r\n]/.test(val), {
+            message: 'BCC email address contains invalid line-break characters (CRLF)',
+          })
+      )
+      .optional()
+      .default([]),
+    subject: z
+      .string()
+      .max(998, 'Subject line too long')
+      .refine((val) => !/[\r\n]/.test(val), {
+        message: 'Subject line cannot contain raw carriage return or newline characters (CRLF injection prevention)',
+      })
+      .optional()
+      .default(''),
     bodyText: z.string().optional().default(''),
     bodyHtml: z.string().optional().default(''),
     inReplyTo: z.string().optional(),

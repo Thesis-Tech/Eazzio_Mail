@@ -10,6 +10,7 @@ class ThreadModel {
   final bool isStarred;
   final String folderKind;
   final List<String> labels;
+  final bool hasAttachments;
 
   const ThreadModel({
     required this.id,
@@ -23,6 +24,7 @@ class ThreadModel {
     this.isStarred = false,
     this.folderKind = 'inbox',
     this.labels = const [],
+    this.hasAttachments = false,
   });
 
   ThreadModel copyWith({
@@ -37,6 +39,7 @@ class ThreadModel {
     bool? isStarred,
     String? folderKind,
     List<String>? labels,
+    bool? hasAttachments,
   }) {
     return ThreadModel(
       id: id ?? this.id,
@@ -50,24 +53,30 @@ class ThreadModel {
       isStarred: isStarred ?? this.isStarred,
       folderKind: folderKind ?? this.folderKind,
       labels: labels ?? this.labels,
+      hasAttachments: hasAttachments ?? this.hasAttachments,
     );
   }
 
   factory ThreadModel.fromJson(Map<String, dynamic> json) {
     return ThreadModel(
       id: json['id'] as String? ?? '',
-      mailboxId: json['mailbox_id'] as String? ?? '',
+      mailboxId: json['mailbox_id'] as String? ?? json['mailboxId'] as String? ?? '',
       subject: json['subject_normalized'] as String? ?? json['subject'] as String? ?? 'No Subject',
       snippet: json['snippet'] as String? ?? '',
       sender: json['from_address'] as String? ?? json['sender'] as String? ?? 'Unknown',
       lastMessageAt: json['last_message_at'] != null
           ? DateTime.tryParse(json['last_message_at'].toString()) ?? DateTime.now()
-          : DateTime.now(),
-      messageCount: json['message_count'] as int? ?? 1,
-      isRead: json['is_read'] as bool? ?? false,
-      isStarred: json['is_starred'] as bool? ?? false,
-      folderKind: json['folder_kind'] as String? ?? 'inbox',
+          : (json['lastMessageAt'] != null
+              ? DateTime.tryParse(json['lastMessageAt'].toString()) ?? DateTime.now()
+              : DateTime.now()),
+      messageCount: json['message_count'] as int? ?? json['messageCount'] as int? ?? 1,
+      isRead: json['is_read'] as bool? ?? json['isRead'] as bool? ?? false,
+      isStarred: json['is_starred'] as bool? ?? json['isStarred'] as bool? ?? false,
+      folderKind: json['folder_kind'] as String? ?? json['folderKind'] as String? ?? 'inbox',
       labels: (json['labels'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? [],
+      hasAttachments: json['has_attachments'] as bool? ??
+          json['hasAttachments'] as bool? ??
+          (json['attachments'] is List && (json['attachments'] as List).isNotEmpty),
     );
   }
 
@@ -84,6 +93,7 @@ class ThreadModel {
       'is_starred': isStarred,
       'folder_kind': folderKind,
       'labels': labels,
+      'has_attachments': hasAttachments,
     };
   }
 }
